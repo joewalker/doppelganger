@@ -18,7 +18,7 @@ Other useful commands:
 - Update snapshots: `pnpm test -u`
 - Format code: `pnpm format`
 
-Don't use `npm` (or `npx`). Use `pnpm` or `pnpx` instead.
+Don't use `npm`; use `pnpm` instead.
 
 ## Writing Documentation
 
@@ -63,6 +63,6 @@ Bugs are tracked as issues in this [project's Github repository](https://github.
   - Check with lint and fix any linting errors `pnpm lint`
   - Run oxfmt `pnpm format`
 - Never alter git (this includes altering the index, e.g. `git add`, `git mv`, `git rm`) without the users explicit request
-- If the user asks, when creating a commit message, take note of recent commits (use `git log --oneline`) and the instructions about commit tags in [the README](README.md).
+- If the user asks, when creating a commit message, take note of recent commits (use `git log --oneline`).
 - When asked to commit code use the default information in `~/.gitconfig` rather than specifying an author.
 - Avoid `Co-Authored-By` trailers to commit messages

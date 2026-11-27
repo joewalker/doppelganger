@@ -24,6 +24,14 @@ In the e2e run a shared drive document landed at `gdrive/Drive/Product Blueprint
 
 A likely fix is to detect a root (a folder result with no parents whose id equals the file's `driveId`) and resolve its name via `drives.get`. That needs `driveId` requested in the file fields.
 
+### A 403 caused by the token is treated as the file being gone
+
+Found by reading the code, not reproduced against real Drive. `selectFiles` in `src/rules.ts` records any 403 or 404 from `getFile` on an `ids` rule as gone (`forbidden` or `notfound`). The sticky-claim lookup and the per-file fetch in `src/sync.ts` do the same through `goneStatusOf`. Gone entries are removed (output files, raw cache entry and state entry) whenever the run is not degraded and had no transient failure.
+
+Drive reports a token without the needed scope as a 403, so a sync run after a plain `gcloud auth login` (no `--enable-gdrive-access`) would likely mark every file in an `ids` rule as forbidden and delete everything those rules had mirrored. Other account-level 403s, such as the Drive API being disabled on the project, probably behave the same way. Rules that list files (folder, `fullText`, `accessedWithinDays`, `drive`) are safer because a 403 from `listFiles` is a rule failure, which marks the run degraded and suppresses all removals.
+
+A likely fix is to tell an account-level 403 apart from a per-file one using the error reason in the response (for example `insufficientPermissions` or `accessNotConfigured` versus a file-specific `forbidden`), and to treat the account-level kind as a run-level failure that blocks removals. The "Removing access to a test doc" check under end-to-end testing below covers the per-file case only; a run with a deliberately under-scoped token would cover this one.
+
 ## Verification not completed
 
 ### Real export fixtures were never captured
@@ -44,6 +52,4 @@ What the run did confirm: per-tab files are produced, `?tab=` and heading links 
 
 ## Documentation
 
-- The README uses `npx`, while AGENTS.md prefers `pnpx`. Pick one (`npx` is the more widely understood for end users).
 - The README does not document the config file format, the rule selectors, the `remove` modes, the output layout, or the state file.
-- None of the above are filed as GitHub issues yet.
