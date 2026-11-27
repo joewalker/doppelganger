@@ -92,7 +92,7 @@ Each file name is a slug of the title followed by the first 8 characters of the 
 
 When a file or tab is renamed or moved in Drive, the output moves to the new path on the next sync.
 
-Each markdown file starts with frontmatter holding the document title, the tab title (for multi-tab documents), the Drive URL and ID, the Drive folder path, the owners, and Drive's modified time. There is no sync time, so an unchanged document produces identical bytes, and unchanged files are not rewritten.
+Each markdown file starts with frontmatter holding the document title, the tab title (for multi-tab documents), the Drive URL and ID, the Drive folder path, and the owners. It holds no times at all, not even Drive's modified time, which is per document rather than per tab. So an unchanged tab produces identical bytes even when another tab of the same document changes, and unchanged files are not rewritten.
 
 Links between mirrored documents, including links to a tab or a heading, are rewritten to relative links to the local files. Heading links use text fragments such as `<overview.md#:~:text=Next steps>`. Links to documents that are not mirrored are left as Drive URLs. Inline images are replaced with a placeholder.
 

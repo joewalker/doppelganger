@@ -570,7 +570,6 @@ export async function runSync(options: SyncOptions): Promise<SyncReport> {
           renderFrontmatter({
             drivePath: raw.drivePath,
             id: file.fileId,
-            modified: raw.modifiedTime,
             owners: raw.owners,
             title: raw.title,
             url: raw.url,

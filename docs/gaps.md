@@ -35,5 +35,4 @@ Still to do against real Drive:
 
 ## Open questions
 
-- Every tab file of a document carries the document's `modified` time in its frontmatter, so an edit to one tab rewrites every tab file. In the full run one edit to a 72-tab document changed 72 files by one line each. Drive does not give a per-tab modified time, so the options are to accept the churn or drop `modified` from the frontmatter of multi-tab documents.
 - A fetch error that is not a gone status counts as transient and blocks all removals. That is the safe choice for network and quota errors, but a 400 that will fail the same way on every run blocks removals until someone fixes it, and the only sign is the `problem:` line in the output.

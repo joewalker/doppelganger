@@ -5,7 +5,6 @@ export interface FrontmatterFields {
   readonly id: string;
   readonly drivePath: string;
   readonly owners: ReadonlyArray<string>;
-  readonly modified: string;
 }
 
 // Words the YAML 1.1 schema would parse as booleans or null.
@@ -67,12 +66,12 @@ const fieldOrder = [
   'id',
   'drivePath',
   'owners',
-  'modified',
 ] as const;
 
 /**
  * Render stable YAML frontmatter: fixed field order, empty fields omitted,
- * no sync timestamps (modified is Drive's own modifiedTime).
+ * and no timestamps. Drive's modifiedTime is left out too: it is
+ * document-wide, so it would rewrite every tab file when one tab changes.
  */
 export function renderFrontmatter(fields: FrontmatterFields): string {
   const lines = ['---'];

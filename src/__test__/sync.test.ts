@@ -316,6 +316,9 @@ describe('runSync', () => {
     expect(overview).toContain('title: My Doc');
     expect(overview).toContain('tab: Overview');
     expect(overview).toContain('drivePath: /Team Notes');
+    // Drive's modifiedTime is document-wide, so carrying it in every tab
+    // file would rewrite all of them whenever any one tab changes.
+    expect(overview).not.toContain('modified:');
     expect(overview).toContain('## Overview Heading');
     expect(overview).toContain(
       '[target](<../../target-doc--doc-bbbb.md#:~:text=Target Heading>)',

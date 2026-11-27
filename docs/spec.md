@@ -30,7 +30,7 @@ Doppelganger is a tool to clone files from Google Drive to the local filesystem 
 - Simplify known export artifacts:
   - bold-in-headings `# **bold headings**` -> `# bold headings`
   - backslash escapes like `\-` and `\&` -> `-` and `&`
-- addition of front-matter for metadata like original URL, author, Drive modified time, etc (stable fields only, per the idempotency requirement)
+- addition of front-matter for metadata like original URL, author, etc (stable fields only, per the idempotency requirement). Drive's modified time is deliberately left out: it is per document, not per tab, so including it would rewrite every tab file of a document whenever any one tab changed. The git history of the mirror records when content changed
 
 ## Possible future additions:
 

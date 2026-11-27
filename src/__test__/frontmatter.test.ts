@@ -8,7 +8,6 @@ describe('renderFrontmatter', () => {
       renderFrontmatter({
         drivePath: '/Team/Notes',
         id: '1AbC',
-        modified: '2026-08-01T12:00:00.000Z',
         owners: ['a@example.com', 'b@example.com'],
         tab: 'Overview',
         title: 'Roadmap',
@@ -23,7 +22,6 @@ describe('renderFrontmatter', () => {
         'id: "1AbC"',
         'drivePath: /Team/Notes',
         'owners: [a@example.com, b@example.com]',
-        'modified: "2026-08-01T12:00:00.000Z"',
         '---',
         '',
         '',
@@ -36,7 +34,6 @@ describe('renderFrontmatter', () => {
       renderFrontmatter({
         drivePath: '/',
         id: '1AbC',
-        modified: '',
         owners: [],
         title: 'Notes: a "test" #1',
         url: '',
@@ -59,7 +56,6 @@ describe('renderFrontmatter', () => {
       renderFrontmatter({
         drivePath: '/x',
         id: '12345',
-        modified: '2026',
         owners: ['on', 'someone@example.com'],
         tab: 'No',
         title: 'true',
@@ -74,7 +70,6 @@ describe('renderFrontmatter', () => {
         'id: "12345"',
         'drivePath: /x',
         'owners: ["on", someone@example.com]',
-        'modified: "2026"',
         '---',
         '',
         '',
@@ -87,7 +82,6 @@ describe('renderFrontmatter', () => {
       renderFrontmatter({
         drivePath: '/x',
         id: 'ok',
-        modified: '',
         owners: [],
         tab: '&anchor',
         title: '- item',
@@ -112,7 +106,6 @@ describe('renderFrontmatter', () => {
       renderFrontmatter({
         drivePath: '/x',
         id: 'ok',
-        modified: '',
         owners: [],
         tab: 'pad ',
         title: 'a\tb\nc\rd\u0007e',
@@ -136,7 +129,6 @@ describe('renderFrontmatter', () => {
     const fields = {
       drivePath: '/x',
       id: 'id',
-      modified: 'm',
       owners: ['o'],
       title: 't',
       url: 'u',
