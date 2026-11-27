@@ -109,6 +109,9 @@ function resolveUrl(
  * relative path. Links to files outside the sync set are left untouched.
  * When selfId names the document being rewritten, same-document links
  * (exported as relative ?tab= and #heading= destinations) resolve too.
+ * Links with an empty destination, which the export writes for a tab's
+ * link to itself, point at the file being written (fromPath). That needs
+ * no corpus lookup, so it applies with or without selfId.
  */
 export function rewriteLinks(
   text: string,
@@ -153,5 +156,12 @@ export function rewriteLinks(
       },
     );
   }
-  return output;
+
+  // The lookbehind skips images, whose empty destination is not a tab link.
+  // A replacer function keeps $ in the file name from acting as a pattern.
+  const containingFile = posix.basename(fromPath);
+  return output.replace(
+    /(?<!!)(\[[^\]\n]*\])\(\)/g,
+    (_whole, label: string) => `${label}(<${containingFile}>)`,
+  );
 }

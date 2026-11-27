@@ -236,6 +236,52 @@ describe('same-document relative links', () => {
   });
 });
 
+describe('empty self-links from the export', () => {
+  const overview = 'Team Notes/roadmap--1DocAaaa/overview.md';
+
+  it('links an empty destination to the containing file', () => {
+    expect(rewriteLinks('[**One-pager**]()', overview, corpus, docId)).toBe(
+      '[**One-pager**](<overview.md>)',
+    );
+  });
+
+  it('needs neither a self id nor a corpus entry', () => {
+    expect(
+      rewriteLinks('[x]()', 'dir/x.md', new Map<string, CorpusEntry>()),
+    ).toBe('[x](<x.md>)');
+  });
+
+  it('rewrites every empty link, alongside other links', () => {
+    const text = '[a]() then [b](?tab=t.1) and [c]()';
+
+    expect(rewriteLinks(text, overview, corpus, docId)).toBe(
+      '[a](<overview.md>) then [b](<details.md>) and [c](<overview.md>)',
+    );
+  });
+
+  it('leaves the file name literal when it holds replacement patterns', () => {
+    expect(
+      rewriteLinks(
+        '[x]()',
+        'dir/cost $& $1.md',
+        new Map<string, CorpusEntry>(),
+      ),
+    ).toBe('[x](<cost $& $1.md>)');
+  });
+
+  it('leaves empty image destinations alone', () => {
+    expect(rewriteLinks('![diagram]()', overview, corpus, docId)).toBe(
+      '![diagram]()',
+    );
+  });
+
+  it('leaves non-empty destinations and bare parentheses alone', () => {
+    const text = '[a](https://example.com) and plain () text';
+
+    expect(rewriteLinks(text, overview, corpus, docId)).toBe(text);
+  });
+});
+
 describe('same-document links against tabless entries', () => {
   it('leaves the link unchanged when the entry has no tabs', () => {
     const tabless: ReadonlyMap<string, CorpusEntry> = new Map([

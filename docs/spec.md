@@ -22,6 +22,7 @@ Doppelganger is a tool to clone files from Google Drive to the local filesystem 
 - re-write gdocs internal links to repo internal markdown links (links to un-synced docs are left as docs.google.com URLs, which open in a web browser)
   - tab links go to the correct file
   - links to headings use links to text fragments (e.g. `[link text](<doc.md#:~:text=Heading Title>)`). No need to verify the existence of link destinations.
+  - the export writes a tab's link to itself as an empty link (e.g. `[**One-pager**]()`); these link to the file being written (e.g. `[**One-pager**](<one-pager.md>)`)
 - Strip base64 inline images from doc exports (95% of test export size was `[imageN]: <data:image/png...>` reference definitions); replace with a placeholder. (However see also "Future additions")
 - Repair multiply-percent-encoded URLs in exports (e.g. `%2525252523` for `#`) before link matching, and even in links we don't rewrite
 - configurable regexp based export tweaks (for example gdocs uses `# **bold in headings**` which feels duplicative and detrimental to the reading experience)

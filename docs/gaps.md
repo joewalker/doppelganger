@@ -4,10 +4,6 @@ This lists what is outstanding after the initial implementation (commit 5fd1804)
 
 ## Spec gaps
 
-### Empty self-links from the export
-
-Google's markdown export renders a tab's link to itself as an empty link, e.g. `[**One-pager**]()`. These pass through untouched and appear in the output (two instances in the e2e run, in `one-pager.md` and `blueprint-how-to.md`). The spec should say what to do: drop the link and keep the text, or link to the containing file.
-
 ### Text fragment encoding
 
 Heading links are written as `[text](<file.md#:~:text=Heading Title>)` with the heading text unencoded, following the spec's example. Text fragment syntax treats `-`, `&` and `,` specially, so headings containing those characters will not match in browsers. The spec should confirm whether raw text is intended (simpler for grep and LLM reading) or whether those characters should be percent-encoded.

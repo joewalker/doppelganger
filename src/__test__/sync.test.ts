@@ -202,7 +202,7 @@ function makeDrive(): FakeDrive {
             '## **Overview Heading**\n\n' +
             `See [target](https://docs.google.com/document/d/${docBId}/edit#heading=h.x) ` +
             `and [data](https://docs.google.com/spreadsheets/d/${sheetId}/edit?gid=0#gid=0) ` +
-            'plus [details](?tab=t.2)\n',
+            'plus [details](?tab=t.2) and [overview]()\n',
           headings: {},
           tabId: 't.1',
           title: 'Overview',
@@ -322,6 +322,7 @@ describe('runSync', () => {
     );
     expect(overview).toContain('[data](<../../budget--sheet-cc/data.csv>)');
     expect(overview).toContain('[details](<details.md>)');
+    expect(overview).toContain('[overview](<overview.md>)');
 
     const target = await readFile(join(dir, targetPath), 'utf8');
     expect(target).toContain('title: Target Doc');
