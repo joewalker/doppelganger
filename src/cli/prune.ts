@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 
 import { loadConfig } from '../config.js';
 import { createGoogleApi } from '../google-sdk.js';
+import { lockPath, withLock } from '../lock.js';
 import { runPrune, type PruneReport } from '../prune.js';
 import { RawCache } from '../raw-cache.js';
 import type { GoogleApi } from '../types.js';
@@ -111,18 +112,22 @@ export async function runPruneCommand(
       return 0;
     }
     const config = await loadConfig(parsed.config, workingDirectory);
-    const api = await createApi();
-    const report = await runPrune({
-      api,
-      config,
-      dryRun: parsed.dryRun,
-      log: line => {
-        io.stderr(`${line}\n`);
-      },
-      now: new Date(),
-      rawCache: new RawCache(join(workingDirectory, 'cache', 'raw')),
-      workingDirectory,
-    });
+    const run = async (): Promise<PruneReport> =>
+      runPrune({
+        api: await createApi(),
+        config,
+        dryRun: parsed.dryRun,
+        log: line => {
+          io.stderr(`${line}\n`);
+        },
+        now: new Date(),
+        rawCache: new RawCache(join(workingDirectory, 'cache', 'raw')),
+        workingDirectory,
+      });
+    // A dry run changes nothing, so it may overlap a real run.
+    const report = parsed.dryRun
+      ? await run()
+      : await withLock(lockPath(workingDirectory), run);
     io.stdout(renderReport(report));
     return report.problems.length > 0 || report.degraded ? 1 : 0;
   } catch (error) {

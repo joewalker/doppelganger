@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -144,6 +151,46 @@ describe('runSyncCommand', () => {
 
     expect(code).toBe(1);
     expect(stdout()).toContain('problem: My Doc: boom');
+  });
+
+  it('refuses to run while another run holds the lock', async () => {
+    const { io, stderr } = mockIo();
+    const lock = join(dir, 'cache', 'doppelganger.lock');
+    await mkdir(join(dir, 'cache'), { recursive: true });
+    await writeFile(lock, `${process.pid}\n`);
+    const api = fakeApi();
+
+    const code = await runSyncCommand([], io, {}, dir, () => api);
+
+    expect(code).toBe(1);
+    expect(stderr()).toContain('another doppelganger run is in progress');
+    expect(api.getFile).not.toHaveBeenCalled();
+    expect(await readFile(lock, 'utf8')).toBe(`${process.pid}\n`);
+  });
+
+  it('releases the lock after a run, even a failed one', async () => {
+    const lock = join(dir, 'cache', 'doppelganger.lock');
+    const failing = fakeApi({
+      getFile: vi.fn().mockRejectedValue(new Error('boom')),
+    });
+
+    await runSyncCommand([], mockIo().io, {}, dir, () => failing);
+    await expect(stat(lock)).rejects.toThrow();
+
+    await runSyncCommand([], mockIo().io, {}, dir, fakeApi);
+    await expect(stat(lock)).rejects.toThrow();
+  });
+
+  it('lets a dry run proceed while another run holds the lock', async () => {
+    const { io, stdout } = mockIo();
+    await mkdir(join(dir, 'cache'), { recursive: true });
+    await writeFile(
+      join(dir, 'cache', 'doppelganger.lock'),
+      `${process.pid}\n`,
+    );
+
+    expect(await runSyncCommand(['--dry-run'], io, {}, dir, fakeApi)).toBe(0);
+    expect(stdout()).toContain('would fetch');
   });
 
   it('reports dry runs without touching the filesystem', async () => {

@@ -8,6 +8,7 @@ export {
   type GoogleClientOptions,
 } from './google-client.js';
 export { createGoogleApi } from './google-sdk.js';
+export { acquireLock, lockPath, withLock, type LockOptions } from './lock.js';
 export { encodeTextFragment, rewriteLinks } from './links.js';
 export {
   DrivePathResolver,

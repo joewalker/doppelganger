@@ -112,6 +112,39 @@ describe('runPruneCommand', () => {
     expect((await loadState(statePath())).files).toEqual({});
   });
 
+  it('refuses to prune while another run holds the lock', async () => {
+    const { io, stderr } = mockIo();
+    await mkdir(join(dir, 'cache'), { recursive: true });
+    await writeFile(
+      join(dir, 'cache', 'doppelganger.lock'),
+      `${process.pid}\n`,
+    );
+
+    expect(await runPruneCommand([], io, {}, dir, () => fakeApi())).toBe(1);
+    expect(stderr()).toContain('another doppelganger run is in progress');
+    await stat(join(dir, 'gdrive', 'orphan.md'));
+  });
+
+  it('releases the lock after pruning', async () => {
+    await runPruneCommand([], mockIo().io, {}, dir, () => fakeApi());
+    await expect(
+      stat(join(dir, 'cache', 'doppelganger.lock')),
+    ).rejects.toThrow();
+  });
+
+  it('lets a dry run proceed while another run holds the lock', async () => {
+    const { io } = mockIo();
+    await mkdir(join(dir, 'cache'), { recursive: true });
+    await writeFile(
+      join(dir, 'cache', 'doppelganger.lock'),
+      `${process.pid}\n`,
+    );
+
+    expect(
+      await runPruneCommand(['--dry-run'], io, {}, dir, () => fakeApi()),
+    ).toBe(0);
+  });
+
   it('lists what would be pruned on a dry run', async () => {
     const { io, stdout } = mockIo();
 

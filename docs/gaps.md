@@ -2,12 +2,6 @@
 
 This lists what is outstanding after the initial implementation (commit 5fd1804). The code covers the original implementation plan, and `pnpm tsc`, `pnpm test` (100% coverage) and `pnpm lint` are clean. The items below are unspecified behavior, likely bugs, and verification that was not completed. Evidence for the bugs comes from an end-to-end run against real Drive whose output is in `cache/tmp/e2e-run` (gitignored, dated 2026-08-28, so it predates the final commit and should be re-checked against current code).
 
-## Spec gaps
-
-### Concurrent runs
-
-Nothing prevents two `sync` runs against the same state file and output directory at the same time. The spec does not say whether a lock file is required.
-
 ## Likely bugs
 
 ### Shared drive roots are all named "Drive"

@@ -43,6 +43,7 @@ Not for now, but don't make design decisions that make these hard in the future:
 ## Notes:
 
 - We'll need a file to store sync state in, including which rule(s) claim each file. We should commit this to git, so use formatted json rather than all in one line, and avoid including sync times for stability.
+- Only one `sync` or `prune` run may mutate the state file, output directory and raw cache at a time. A run takes an exclusive lock file at `cache/doppelganger.lock` (gitignored) holding its pid, and fails immediately if another live process holds it. A lock left by a process that no longer exists is replaced. `--dry-run` writes nothing, so it does not take the lock
 - A file matched by multiple sync rules is removed only when no rule still claims it
 - When a rule is deleted from the config, the files only it claimed are orphaned: sync keeps and reports them, and `doppelganger prune` removes them (output files, raw cache and state entry). Renaming a rule counts as deleting it. Prune re-evaluates the rules first and refuses to prune if any rule fails. An orphan that cannot be removed is reported and kept in state; the rest are still pruned
 - A `remove: "manual"` rule keeps every file it has claimed, even after its query stops matching. There are two ways to remove those files:
