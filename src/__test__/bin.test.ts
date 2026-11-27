@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const commandMocks = vi.hoisted(() => ({
   help: 'combined command help\n',
+  runPruneCommand: vi.fn().mockResolvedValue(30),
   runStatusCommand: vi.fn().mockResolvedValue(20),
   runSyncCommand: vi.fn().mockResolvedValue(10),
 }));
@@ -12,6 +13,10 @@ vi.mock('../cli/help.js', () => ({
 
 vi.mock('../cli/sync.js', () => ({
   runSyncCommand: commandMocks.runSyncCommand,
+}));
+
+vi.mock('../cli/prune.js', () => ({
+  runPruneCommand: commandMocks.runPruneCommand,
 }));
 
 vi.mock('../cli/status.js', () => ({
@@ -75,6 +80,15 @@ describe('doppelganger dispatcher', () => {
       'c.json',
     ]);
     expect(process.exitCode).toBe(20);
+  });
+
+  it('dispatches prune arguments', async () => {
+    process.argv = ['node', 'doppelganger', 'prune', '--dry-run'];
+
+    await import('../bin/doppelganger.js');
+
+    expect(commandMocks.runPruneCommand).toHaveBeenCalledWith(['--dry-run']);
+    expect(process.exitCode).toBe(30);
   });
 
   it('reports unknown commands', async () => {

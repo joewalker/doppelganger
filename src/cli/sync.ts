@@ -90,7 +90,9 @@ function renderReport(report: SyncReport): string {
       lines.push(`removed: ${path}`);
     }
     for (const fileId of report.orphaned) {
-      lines.push(`orphaned (claimed by no current rule): ${fileId}`);
+      lines.push(
+        `orphaned (claimed by no current rule; see doppelganger prune): ${fileId}`,
+      );
     }
   }
   for (const failure of report.ruleFailures) {

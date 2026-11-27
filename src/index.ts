@@ -17,6 +17,7 @@ export {
   sheetLocalPaths,
   slugify,
 } from './paths.js';
+export { runPrune, type PruneOptions, type PruneReport } from './prune.js';
 export { RawCache, type RawFileMeta, type RawTabContent } from './raw-cache.js';
 export { evaluateRules, type RuleEvaluation } from './rules.js';
 export { emptyState, loadState, saveState } from './state.js';

@@ -25,6 +25,7 @@ import type {
   FileEntry,
   FileStatus,
   GoogleApi,
+  Rule,
   SyncState,
 } from './types.js';
 
@@ -135,7 +136,11 @@ async function writeIfChanged(path: string, content: string): Promise<boolean> {
   return true;
 }
 
-async function removePath(
+/**
+ * Delete one owned output file, then remove any directories it leaves empty
+ * up to (but not including) the output root.
+ */
+export async function removePath(
   workingDirectory: string,
   outputRoot: string,
   relPath: string,
@@ -156,6 +161,39 @@ async function removePath(
 }
 
 /**
+ * Split the state entries that no current rule claims. Entries whose prior
+ * rules are all known auto rules are removable by sync; the rest are
+ * orphaned: kept, reported, and removable only by prune. A known manual
+ * rule would have sticky-claimed the entry, so an unclaimed non-removable
+ * entry always has a rule that left the config.
+ */
+export function classifyUnclaimed(
+  state: SyncState,
+  claims: ReadonlyMap<string, ReadonlySet<string>>,
+  rules: ReadonlyArray<Rule>,
+): {
+  readonly orphaned: ReadonlyArray<string>;
+  readonly unclaimedRemovable: ReadonlyArray<string>;
+} {
+  const knownAutoRules = new Set(
+    rules.filter(rule => rule.remove === 'auto').map(rule => rule.name),
+  );
+  const unclaimedRemovable: Array<string> = [];
+  const orphaned: Array<string> = [];
+  for (const [fileId, entry] of Object.entries(state.files)) {
+    if (claims.has(fileId)) {
+      continue;
+    }
+    if (entry.rules.every(rule => knownAutoRules.has(rule))) {
+      unclaimedRemovable.push(fileId);
+    } else {
+      orphaned.push(fileId);
+    }
+  }
+  return { orphaned, unclaimedRemovable };
+}
+
+/**
  * One-way sync of the configured Drive selection into the output tree. See
  * docs/spec.md; the phases are select, fetch raw, build corpus, derive
  * output (pure), write-if-changed, remove, persist.
@@ -168,26 +206,11 @@ export async function runSync(options: SyncOptions): Promise<SyncReport> {
   const degraded = evaluation.failures.length > 0;
   const desired = [...evaluation.claims.keys()].sort();
 
-  const knownAutoRules = new Set(
-    config.rules.filter(rule => rule.remove === 'auto').map(rule => rule.name),
+  const { orphaned, unclaimedRemovable } = classifyUnclaimed(
+    state,
+    evaluation.claims,
+    config.rules,
   );
-
-  // Unclaimed state entries: removable when every prior rule is a known
-  // auto rule; orphaned (kept, reported) otherwise. A known manual rule
-  // would have sticky-claimed the entry, so an unclaimed non-removable
-  // entry always has a rule that left the config.
-  const unclaimedRemovable: Array<string> = [];
-  const orphaned: Array<string> = [];
-  for (const [fileId, entry] of Object.entries(state.files)) {
-    if (evaluation.claims.has(fileId)) {
-      continue;
-    }
-    if (entry.rules.every(rule => knownAutoRules.has(rule))) {
-      unclaimedRemovable.push(fileId);
-    } else {
-      orphaned.push(fileId);
-    }
-  }
 
   if (options.dryRun === true) {
     const dryProblems: Array<SyncProblem> = [];

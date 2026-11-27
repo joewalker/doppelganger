@@ -426,6 +426,29 @@ describe('runSync', () => {
     });
   });
 
+  it('drops only the files a manual rule no longer matches when switched to auto', async () => {
+    // The documented way to clear out a manual rule without deleting it:
+    // set it to auto, sync, then set it back.
+    await sync([alphaManual]);
+    (drive.docs[1] as FakeDoc).matches = [];
+    await sync([alphaManual]);
+
+    const asAuto = await sync([alphaAuto]);
+
+    expect(asAuto.removedPaths).toEqual([targetPath]);
+    expect(asAuto.fetched).toBe(0);
+    expect(await readFile(join(dir, overviewPath), 'utf8')).toContain(
+      'title: My Doc',
+    );
+
+    const backToManual = await sync([alphaManual]);
+
+    expect(backToManual.removedPaths).toEqual([]);
+    expect(backToManual.fetched).toBe(0);
+    const state = await loadState(join(dir, 'state.json'));
+    expect(Object.keys(state.files).sort()).toEqual([docAId, sheetId].sort());
+  });
+
   it('removes trashed files even under manual rules', async () => {
     await sync([alphaManual]);
     const docB = drive.docs[1] as FakeDoc;
@@ -565,6 +588,23 @@ describe('runSync', () => {
     expect([...report.orphaned].sort()).toEqual(
       [docAId, docBId, sheetId].sort(),
     );
+    expect(await readFile(join(dir, targetPath), 'utf8')).toContain('Target');
+  });
+
+  it('keeps a file when its remaining auto rule stops matching and its other rule is gone', async () => {
+    const betaAuto: Rule = {
+      name: 'beta',
+      remove: 'auto',
+      select: { fullText: 'beta' },
+    };
+    (drive.docs[1] as FakeDoc).matches = ['alpha', 'beta'];
+    await sync([alphaAuto, betaAuto]);
+    (drive.docs[1] as FakeDoc).matches = [];
+
+    const report = await sync([alphaAuto]);
+
+    expect(report.removedPaths).toEqual([]);
+    expect(report.orphaned).toEqual([docBId]);
     expect(await readFile(join(dir, targetPath), 'utf8')).toContain('Target');
   });
 

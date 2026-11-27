@@ -4,16 +4,6 @@ This lists what is outstanding after the initial implementation (commit 5fd1804)
 
 ## Spec gaps
 
-### Manual removal has no mechanism
-
-The spec says some rules should "remove only manually", and config supports `remove: "manual"`, but there is no command that performs a manual removal. When a manual rule is deleted from the config, the files it claimed become orphaned (see the unclaimed-entry handling at the top of `runSync` in `src/sync.ts`): they are kept and reported on every run. The only way to get rid of them is to delete the output files and hand-edit the state file.
-
-Options to decide between:
-
-- A `remove <fileId|rule>` command that deletes owned paths and drops the state entry.
-- A `prune` command (or `sync --prune-orphans`) that removes all orphaned entries.
-- Documenting a supported manual process.
-
 ### Authentication setup is undocumented
 
 The gcloud requirement and the `gcloud auth login --enable-gdrive-access` step only appear in an error message from `src/token.ts`. Neither the spec nor the README tells a user what scopes or setup are needed before the first run.

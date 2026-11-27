@@ -42,6 +42,10 @@ Not for now, but don't make design decisions that make these hard in the future:
 
 - We'll need a file to store sync state in, including which rule(s) claim each file. We should commit this to git, so use formatted json rather than all in one line, and avoid including sync times for stability.
 - A file matched by multiple sync rules is removed only when no rule still claims it
+- When a rule is deleted from the config, the files only it claimed are orphaned: sync keeps and reports them, and `doppelganger prune` removes them (output files, raw cache and state entry). Renaming a rule counts as deleting it. Prune re-evaluates the rules first and refuses to prune if any rule fails. An orphan that cannot be removed is reported and kept in state; the rest are still pruned
+- A `remove: "manual"` rule keeps every file it has claimed, even after its query stops matching. There are two ways to remove those files:
+  - To drop only the files the rule no longer matches and keep the rule, set it to `remove: "auto"`, run sync, then set it back to `"manual"`. Sync skips all removals when it hits a rule failure or a fetch error, so check that the auto run reported no problems before switching back
+  - To drop everything the rule claims, delete the rule from the config and run prune. Renaming a manual rule has the same effect on the files the old name kept but the query no longer matches: they become orphans, and prune deletes them
 - Log skipped file types (slides, PDFs, uploads) rather than ignoring them silently
 - There are several ways to authenticate with google docs/drive, the easiest currently is gcloud however this may change, so the design should make it easy to swap the drive access to a different implementation
 - The mozilla-notes repo contains an early attempt (`bin/gdrive-sync.py`), however it's not configurable, and should be ignored for now.

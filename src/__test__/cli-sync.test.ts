@@ -248,7 +248,7 @@ describe('runSyncCommand report rendering', () => {
     const third = mockIo();
     await runSyncCommand([], third.io, {}, dir, () => api);
     expect(third.stdout()).toContain(
-      `orphaned (claimed by no current rule): ${pdfId}`,
+      `orphaned (claimed by no current rule; see doppelganger prune): ${pdfId}`,
     );
   });
 
