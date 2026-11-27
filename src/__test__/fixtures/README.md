@@ -4,6 +4,6 @@
 
 `export-overview.expected.md` is the reviewed output of the transform and link pipeline. `pnpm test -u` regenerates it, so read the diff before accepting it.
 
-What the corpus did not contain: a multiply-encoded URL such as `%2525252523`. That case is covered only by the synthetic test in `transform.test.ts`.
+What the corpus did not contain: a multiply-encoded URL such as `%2525252523`. That case is covered only by the synthetic test in `transform.test.ts` (see [#3](https://github.com/joewalker/doppelganger/issues/3)).
 
-What is not captured yet: a real `documents.get` response. Whether nested `childTabs` are returned with the fields filter in `getDocumentTabs` is still unconfirmed, and needs a live call.
+No real `documents.get` response is captured here. None is needed to confirm nested tabs: a full sync on 2026-11-27 mirrored a document with 69 tabs nested under a parent, which shows that `childTabs` are returned with the fields filter in `getDocumentTabs`.
