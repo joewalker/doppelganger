@@ -17,9 +17,15 @@ const fragmentUnsafe: Readonly<Record<string, string>> = {
  * Encode the characters that carry meaning inside a #:~:text= fragment
  * directive or would end an angle-bracketed markdown destination. Spaces
  * stay literal because rewritten links are always angle-bracketed.
+ *
+ * A '-' is only directive syntax at the start or end of a term (the
+ * 'prefix-,' and ',-suffix' forms), so only leading and trailing hyphens
+ * are encoded. Inner hyphens such as in 'Follow-up' stay readable.
  */
 export function encodeTextFragment(text: string): string {
-  return text.replace(/[#%&(),<>]/g, char => fragmentUnsafe[char] as string);
+  return text
+    .replace(/[#%&(),<>]/g, char => fragmentUnsafe[char] as string)
+    .replace(/^-|-$/g, '%2D');
 }
 
 const driveUrl =

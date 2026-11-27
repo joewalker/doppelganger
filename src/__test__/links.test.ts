@@ -161,6 +161,11 @@ describe('encodeTextFragment', () => {
     ['a, b & c', 'a%2C b %26 c'],
     ['50% (half) <now>', '50%25 %28half%29 %3Cnow%3E'],
     ['hash # dash', 'hash %23 dash'],
+    ['Follow-up', 'Follow-up'],
+    ['- Notes', '%2D Notes'],
+    ['Notes -', 'Notes %2D'],
+    ['-', '%2D'],
+    ['--x--', '%2D-x-%2D'],
   ])('encodes %j', (input, expected) => {
     expect(encodeTextFragment(input)).toBe(expected);
   });
