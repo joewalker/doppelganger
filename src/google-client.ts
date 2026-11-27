@@ -138,6 +138,7 @@ export interface GoogleClientApis {
             readonly rowCount?: number | null;
           } | null;
           readonly sheetId?: number | null;
+          readonly sheetType?: string | null;
           readonly title?: string | null;
         } | null;
       }> | null;
@@ -498,15 +499,21 @@ export class GoogleClient implements GoogleApi {
   ): Promise<ReadonlyArray<SheetTabMeta>> {
     const response = await this.#request(async () =>
       this.#apis.sheetsGet({
-        fields: 'sheets.properties(sheetId,title,gridProperties.rowCount)',
+        fields:
+          'sheets.properties(sheetId,sheetType,title,gridProperties.rowCount)',
         spreadsheetId,
       }),
     );
-    return (response.data.sheets ?? []).map(sheet => ({
-      gid: String(sheet.properties?.sheetId ?? 0),
-      rowCount: sheet.properties?.gridProperties?.rowCount ?? 0,
-      title: sheet.properties?.title ?? '',
-    }));
+    // Only GRID sheets hold cell values. Naming an OBJECT (chart-only) sheet
+    // in batchGet fails the whole request with "Invalid range". A missing
+    // sheetType is treated as GRID, the API default.
+    return (response.data.sheets ?? [])
+      .filter(sheet => (sheet.properties?.sheetType ?? 'GRID') === 'GRID')
+      .map(sheet => ({
+        gid: String(sheet.properties?.sheetId ?? 0),
+        rowCount: sheet.properties?.gridProperties?.rowCount ?? 0,
+        title: sheet.properties?.title ?? '',
+      }));
   }
 
   async batchGetValues(

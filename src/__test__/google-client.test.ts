@@ -865,6 +865,34 @@ describe('more coverage extras', () => {
     ]);
   });
 
+  it('leaves out chart and data source tabs, which have no cell values', async () => {
+    // Asking batchGet for an OBJECT (chart-only) sheet by name fails the
+    // whole request with "Invalid range", so such tabs must not be listed.
+    const sheetsGet = vi.fn().mockResolvedValue({
+      data: {
+        sheets: [
+          { properties: { sheetId: 1, sheetType: 'GRID', title: 'Data' } },
+          { properties: { sheetId: 2, sheetType: 'OBJECT', title: 'Chart' } },
+          {
+            properties: { sheetId: 3, sheetType: 'DATA_SOURCE', title: 'BQ' },
+          },
+          { properties: { sheetId: 4, title: 'Untyped' } },
+        ],
+      },
+    });
+    const client = makeClient(makeApis({ sheetsGet }));
+
+    expect(await client.getSheetTabs('sheet-1')).toEqual([
+      { gid: '1', rowCount: 0, title: 'Data' },
+      { gid: '4', rowCount: 0, title: 'Untyped' },
+    ]);
+    expect(sheetsGet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fields: expect.stringContaining('sheetType'),
+      }),
+    );
+  });
+
   it('defaults missing sheet properties', async () => {
     const sheetsGet = vi.fn().mockResolvedValue({ data: { sheets: [{}] } });
     const client = makeClient(makeApis({ sheetsGet }));

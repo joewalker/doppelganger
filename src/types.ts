@@ -87,7 +87,8 @@ export interface DocTabMeta {
 
 /**
  * One spreadsheet tab: gid (as a string, matching link gid= parameters),
- * title, and row count for the maxSheetRows guard.
+ * title, and row count for the maxSheetRows guard. Only grid tabs are
+ * listed; chart and data source sheets have no cell values to mirror.
  */
 export interface SheetTabMeta {
   readonly gid: string;
