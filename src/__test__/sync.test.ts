@@ -868,18 +868,55 @@ describe('runSync', () => {
   it('removes files that become forbidden under a manual rule', async () => {
     await sync([alphaManual]);
     (drive.docs[1] as FakeDoc).matches = [];
-    drive.getFileErrors[docBId] = new ApiError(403, 'forbidden');
+    drive.getFileErrors[docBId] = new ApiError(403, 'forbidden', [
+      'insufficientFilePermissions',
+    ]);
 
     const report = await sync([alphaManual]);
 
     expect(report.removedPaths).toEqual([targetPath]);
   });
 
+  it('keeps every file when an under-scoped token makes lookups 403', async () => {
+    await sync([alphaManual]);
+    (drive.docs[0] as FakeDoc).matches = [];
+    (drive.docs[1] as FakeDoc).matches = [];
+    for (const doc of drive.docs) {
+      drive.getFileErrors[doc.id] = new ApiError(403, 'scope', [
+        'insufficientPermissions',
+        'ACCESS_TOKEN_SCOPE_INSUFFICIENT',
+      ]);
+    }
+
+    const report = await sync([alphaManual]);
+
+    expect(report.removedPaths).toEqual([]);
+    expect(report.problems).toHaveLength(2);
+    const state = await loadState(join(dir, 'state.json'));
+    expect(state.files[docBId]?.status).toBe('exportfail');
+    expect(await readFile(join(dir, targetPath), 'utf8')).toContain('Target');
+  });
+
+  it('treats a 403 without a per-file reason during export as a problem', async () => {
+    await sync([alphaAuto]);
+    const docB = drive.docs[1] as FakeDoc;
+    docB.modifiedTime = '2026-08-27T00:00:00.000Z';
+    docB.exportError = new ApiError(403, 'export denied');
+
+    const report = await sync([alphaAuto]);
+
+    expect(report.problems).toHaveLength(1);
+    expect(report.removedPaths).toEqual([]);
+    expect(await readFile(join(dir, targetPath), 'utf8')).toContain('Target');
+  });
+
   it('treats a 403 during export as gone from Drive', async () => {
     await sync([alphaAuto]);
     const docB = drive.docs[1] as FakeDoc;
     docB.modifiedTime = '2026-08-27T00:00:00.000Z';
-    docB.exportError = new ApiError(403, 'no access');
+    docB.exportError = new ApiError(403, 'no access', [
+      'insufficientFilePermissions',
+    ]);
 
     const report = await sync([alphaAuto]);
 
@@ -992,7 +1029,9 @@ describe('runSync', () => {
   });
 
   it('ignores files that disappear during their first fetch', async () => {
-    (drive.docs[1] as FakeDoc).exportError = new ApiError(403, 'revoked');
+    (drive.docs[1] as FakeDoc).exportError = new ApiError(403, 'revoked', [
+      'insufficientFilePermissions',
+    ]);
 
     const report = await sync([alphaAuto]);
 
@@ -1025,7 +1064,9 @@ describe('runSync', () => {
     docA.modifiedTime = '2026-08-27T00:00:00.000Z';
     docA.exportError = new ApiError(500, 'flaky');
     docB.modifiedTime = '2026-08-27T00:00:00.000Z';
-    docB.exportError = new ApiError(403, 'no access');
+    docB.exportError = new ApiError(403, 'no access', [
+      'insufficientFilePermissions',
+    ]);
 
     const report = await sync([alphaAuto]);
 

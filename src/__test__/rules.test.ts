@@ -132,7 +132,7 @@ describe('evaluateRules', () => {
         throw new ApiError(404, 'not found');
       }
       if (id === 'secret') {
-        throw new ApiError(403, 'forbidden');
+        throw new ApiError(403, 'forbidden', ['insufficientFilePermissions']);
       }
       return fileMeta(id);
     });
@@ -150,6 +150,43 @@ describe('evaluateRules', () => {
     expect(result.gone.get('gone')).toBe('notfound');
     expect(result.gone.get('secret')).toBe('forbidden');
     expect(result.failures).toEqual([]);
+  });
+
+  it('fails an ids rule on a 403 that is not about the file', async () => {
+    const getFile = vi.fn(async () => {
+      throw new ApiError(403, 'insufficient scopes', [
+        'insufficientPermissions',
+      ]);
+    });
+    const api = makeApi({ getFile });
+
+    const result = await evaluateRules(
+      api,
+      [rule('pinned', { ids: ['keep', 'secret'] }, 'manual')],
+      emptyState,
+      now,
+    );
+
+    expect(result.gone.size).toBe(0);
+    expect(result.failures).toEqual([
+      { error: 'insufficient scopes', rule: 'pinned' },
+    ]);
+  });
+
+  it('fails an ids rule on a 403 with no reason', async () => {
+    const api = makeApi({
+      getFile: vi.fn().mockRejectedValue(new ApiError(403, 'denied')),
+    });
+
+    const result = await evaluateRules(
+      api,
+      [rule('pinned', { ids: ['secret'] }, 'manual')],
+      emptyState,
+      now,
+    );
+
+    expect(result.gone.size).toBe(0);
+    expect(result.failures).toHaveLength(1);
   });
 
   it('merges claims across rules', async () => {

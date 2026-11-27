@@ -1,16 +1,6 @@
 # Known gaps
 
-This lists what is outstanding after the initial implementation (commit 5fd1804). The code covers the original implementation plan, and `pnpm tsc`, `pnpm test` (100% coverage) and `pnpm lint` are clean. The items below are unspecified behavior, likely bugs, and verification that was not completed. Evidence for the bugs comes from an end-to-end run against real Drive whose output is in `cache/tmp/e2e-run` (gitignored, dated 2026-08-28, so it predates the final commit and should be re-checked against current code).
-
-## Likely bugs
-
-### A 403 caused by the token is treated as the file being gone
-
-Found by reading the code, not reproduced against real Drive. `selectFiles` in `src/rules.ts` records any 403 or 404 from `getFile` on an `ids` rule as gone (`forbidden` or `notfound`). The sticky-claim lookup and the per-file fetch in `src/sync.ts` do the same through `goneStatusOf`. Gone entries are removed (output files, raw cache entry and state entry) whenever the run is not degraded and had no transient failure.
-
-Drive reports a token without the needed scope as a 403, so a sync run after a plain `gcloud auth login` (no `--enable-gdrive-access`) would likely mark every file in an `ids` rule as forbidden and delete everything those rules had mirrored. Other account-level 403s, such as the Drive API being disabled on the project, probably behave the same way. Rules that list files (folder, `fullText`, `accessedWithinDays`, `drive`) are safer because a 403 from `listFiles` is a rule failure, which marks the run degraded and suppresses all removals.
-
-A likely fix is to tell an account-level 403 apart from a per-file one using the error reason in the response (for example `insufficientPermissions` or `accessNotConfigured` versus a file-specific `forbidden`), and to treat the account-level kind as a run-level failure that blocks removals. The "Removing access to a test doc" check under end-to-end testing below covers the per-file case only; a run with a deliberately under-scoped token would cover this one.
+This lists what is outstanding after the initial implementation (commit 5fd1804). The code covers the original implementation plan, and `pnpm tsc`, `pnpm test` (100% coverage) and `pnpm lint` are clean. The items below are verification that was not completed and missing documentation. Earlier evidence comes from an end-to-end run against real Drive whose output is in `cache/tmp/e2e-run` (gitignored, dated 2026-08-28, so it predates the final commit and should be re-checked against current code).
 
 ## Verification not completed
 
@@ -26,6 +16,7 @@ The only e2e run used a single `ids` rule covering one document and one spreadsh
 - Running sync twice and confirming `git status` is clean and mtimes are unchanged (idempotency).
 - `sync --dry-run` and `status` output.
 - Removing access to a test doc to produce a 403, and confirming no deletions occur alongside the error.
+- A sync with a token that lacks the Drive scope (a plain `gcloud auth login`), confirming the 403s are reported as failures and nothing is removed. The code now treats a 403 as the file being gone only when every reason in the response is a per-file one (`insufficientFilePermissions`, `appNotAuthorizedToFile`, `forbidden`), so this checks that real Drive reports the scope problem with a different reason such as `insufficientPermissions`. It also checks that the reason for a per-file 403 is one of those three; if Drive uses another, a revoked file would block removals instead of being removed.
 - A rename of a file and of a tab, confirming path migration.
 - A file in a shared drive, confirming the output path uses the shared drive's real name rather than the generic "Drive" that `files.get` reports for a shared drive root, and that a mirror made before that fix moves out of `gdrive/Drive/`.
 

@@ -14,7 +14,7 @@ Doppelganger is a tool to clone files from Google Drive to the local filesystem 
   - sync all files that mention Z however old they are and remove only manually
   - sync all the files in some folder/drive/etc
 - all output should be suitable for LLM consumption
-- distinguish "gone from Drive" (trashed, 403) from transient API errors; never delete on error
+- distinguish "gone from Drive" (trashed, 404, or a 403 whose reasons are all per-file) from transient and account-level API errors (such as a 403 for a token without the Drive scope); never delete on error
 - the sync process should be stable / idempotent (to avoid churning git), so no inclusion of "sync time" in the front matter
 
 ## Markdown tweaks applied to the Google API export

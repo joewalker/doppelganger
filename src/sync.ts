@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { errorMessage } from './cli/runtime.js';
 import { renderCsv } from './csv.js';
 import { renderFrontmatter } from './frontmatter.js';
-import { ApiError } from './google-client.js';
+import { goneStatusOf } from './google-client.js';
 import { rewriteLinks } from './links.js';
 import {
   DrivePathResolver,
@@ -92,18 +92,6 @@ interface ProcessedFile {
 
 function repoRelative(workingDirectory: string, absolute: string): string {
   return relative(workingDirectory, absolute).split(sep).join('/');
-}
-
-function goneStatusOf(error: unknown): GoneStatus | undefined {
-  if (error instanceof ApiError) {
-    if (error.status === 403) {
-      return 'forbidden';
-    }
-    if (error.status === 404) {
-      return 'notfound';
-    }
-  }
-  return undefined;
 }
 
 /**

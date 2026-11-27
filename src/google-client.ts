@@ -8,16 +8,68 @@ import type {
 } from './types.js';
 
 /**
- * A Google API failure with the HTTP status attached, so callers can
- * distinguish gone-from-Drive (403, 404) from transient trouble.
+ * A Google API failure with the HTTP status and the error reasons from the
+ * response body attached, so callers can distinguish gone-from-Drive from
+ * account-level and transient trouble. See goneStatusOf.
  */
 export class ApiError extends Error {
   readonly status: number;
+  readonly reasons: ReadonlyArray<string>;
 
-  constructor(status: number, message: string) {
+  constructor(
+    status: number,
+    message: string,
+    reasons: ReadonlyArray<string> = [],
+  ) {
     super(message);
     this.status = status;
+    this.reasons = reasons;
   }
+}
+
+/**
+ * 403 reasons that are about one file rather than the token, the project
+ * or the account. Only these make a 403 mean the file is gone.
+ */
+const fileForbiddenReasons: ReadonlySet<string> = new Set([
+  'appNotAuthorizedToFile',
+  'forbidden',
+  'insufficientFilePermissions',
+]);
+
+/**
+ * 403 reasons that are rate limits and clear with backoff.
+ */
+const rateLimitReasons: ReadonlySet<string> = new Set([
+  'rateLimitExceeded',
+  'userRateLimitExceeded',
+]);
+
+/**
+ * Classify an error as the file being gone from Drive. A 404 always is.
+ * A 403 is only when every reason it carries is a per-file one: Drive
+ * also answers 403 for a token without the Drive scope, a disabled API or
+ * an exhausted quota, and treating those as gone would delete the whole
+ * mirror. Anything else returns undefined, which callers treat as a
+ * failure that blocks removals.
+ */
+export function goneStatusOf(
+  error: unknown,
+): 'forbidden' | 'notfound' | undefined {
+  if (!(error instanceof ApiError)) {
+    return undefined;
+  }
+  if (error.status === 404) {
+    return 'notfound';
+  }
+  if (
+    error.status === 403 &&
+    error.reasons.length > 0 &&
+    error.reasons.every(reason => fileForbiddenReasons.has(reason))
+  ) {
+    return 'forbidden';
+  }
+  return undefined;
 }
 
 // #region raw shapes
@@ -125,6 +177,39 @@ function statusOf(error: unknown): number {
   return detail.status ?? detail.response?.status ?? 0;
 }
 
+/**
+ * Pull the reason strings out of a Google error body: the legacy
+ * error.errors[].reason and the ErrorInfo error.details[].reason.
+ */
+function reasonsFromBody(body: unknown): ReadonlyArray<string> {
+  const detail = (
+    body as {
+      error?: { details?: unknown; errors?: unknown } | null;
+    } | null
+  )?.error;
+  const reasons: Array<string> = [];
+  for (const list of [detail?.errors, detail?.details]) {
+    if (!Array.isArray(list)) {
+      continue;
+    }
+    for (const item of list as ReadonlyArray<{ reason?: unknown } | null>) {
+      if (typeof item?.reason === 'string') {
+        reasons.push(item.reason);
+      }
+    }
+  }
+  return reasons;
+}
+
+function reasonsOf(error: unknown): ReadonlyArray<string> {
+  if (error instanceof ApiError) {
+    return error.reasons;
+  }
+  return reasonsFromBody(
+    (error as { response?: { data?: unknown } }).response?.data,
+  );
+}
+
 function retryAfterMs(error: unknown): number {
   const headers = (
     error as {
@@ -146,14 +231,13 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * Rethrow unless the error is a deterministic 403/404, the statuses a
- * shared drive root or an invisible folder produces. Transient failures
- * must propagate: swallowing one would silently shorten a resolved Drive
- * path, and sync would relocate the file's output.
+ * Rethrow unless the error is a per-file 403 or a 404, the statuses a
+ * shared drive root or an invisible folder produces. Transient and
+ * account-level failures must propagate: swallowing one would silently
+ * shorten a resolved Drive path, and sync would relocate the file's output.
  */
 function throwUnlessMissing(error: unknown): void {
-  const status = statusOf(error);
-  if (status !== 403 && status !== 404) {
+  if (goneStatusOf(error) == null) {
     throw error;
   }
 }
@@ -205,7 +289,8 @@ function collectTabs(
  * The production GoogleApi implementation: googleapis SDK clients for the
  * documented endpoints plus a raw fetch for the per-tab markdown export,
  * which no SDK exposes. All calls share Retry-After-aware backoff (15s
- * floor on 429), fail fast on 403/404, and refresh the token once on 401.
+ * floor on 429 and rate-limit 403s), fail fast on other 403s and 404s, and
+ * refresh the token once on 401.
  */
 export class GoogleClient implements GoogleApi {
   readonly #apis: GoogleClientApis;
@@ -244,12 +329,17 @@ export class GoogleClient implements GoogleApi {
           this.#onToken?.(token);
           continue;
         }
-        const transient = status === 429 || status >= 500 || status === 0;
+        const reasons = reasonsOf(error);
+        const rateLimited =
+          status === 429 ||
+          (status === 403 &&
+            reasons.some(reason => rateLimitReasons.has(reason)));
+        const transient = rateLimited || status >= 500 || status === 0;
         if (!transient || attempt >= 5) {
-          throw new ApiError(status, messageOf(error));
+          throw new ApiError(status, messageOf(error), reasons);
         }
         let wait = delay;
-        if (status === 429) {
+        if (rateLimited) {
           wait = Math.max(wait, 15000, retryAfterMs(error));
         }
         await this.#sleep(wait);
@@ -380,9 +470,16 @@ export class GoogleClient implements GoogleApi {
         redirect: 'follow',
       });
       if (!response.ok) {
+        let reasons: ReadonlyArray<string> = [];
+        try {
+          reasons = reasonsFromBody(JSON.parse(await response.text()));
+        } catch {
+          // Not a JSON error body, so there are no reasons to report.
+        }
         throw new ApiError(
           response.status,
           `export failed with status ${response.status}`,
+          reasons,
         );
       }
       const text = await response.text();

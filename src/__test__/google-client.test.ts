@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   GoogleClient,
+  goneStatusOf,
   type GoogleClientApis,
 } from '../google-client.js';
 import type { TokenProvider } from '../token.js';
@@ -79,6 +80,31 @@ function makeApis(overrides: Partial<GoogleClientApis> = {}): GoogleClientApis {
     sheetsGet: vi.fn().mockResolvedValue({ data: { sheets: [] } }),
     ...overrides,
   };
+}
+
+/**
+ * Build an error shaped like a googleapis (gaxios) failure, with the
+ * reasons in the legacy errors array and the newer ErrorInfo details.
+ */
+function googleError(
+  status: number,
+  message: string,
+  reasons: { errors?: Array<string>; details?: Array<string> },
+): Error {
+  return Object.assign(new Error(message), {
+    response: {
+      data: {
+        error: {
+          code: status,
+          details: (reasons.details ?? []).map(reason => ({ reason })),
+          errors: (reasons.errors ?? []).map(reason => ({ reason })),
+          message,
+        },
+      },
+      status,
+    },
+    status,
+  });
 }
 
 function makeTokens(): TokenProvider & { calls: Array<string> } {
@@ -211,6 +237,40 @@ describe('backoff', () => {
       status: 403,
     });
     expect(driveGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('attaches the reasons from a googleapis error body', async () => {
+    const error = googleError(403, 'scope', {
+      details: ['ACCESS_TOKEN_SCOPE_INSUFFICIENT'],
+      errors: ['insufficientPermissions'],
+    });
+    const client = makeClient(
+      makeApis({ driveGet: vi.fn().mockRejectedValue(error) }),
+    );
+
+    await expect(client.getFile('file-1')).rejects.toMatchObject({
+      reasons: ['insufficientPermissions', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT'],
+      status: 403,
+    });
+  });
+
+  it('retries 403 rate limit errors like 429s', async () => {
+    const delays: Array<number> = [];
+    const error = googleError(403, 'slow down', {
+      errors: ['userRateLimitExceeded'],
+    });
+    const driveGet = vi
+      .fn()
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce({ data: fileFixture });
+    const client = new GoogleClient(makeApis({ driveGet }), makeTokens(), {
+      sleep: async ms => {
+        delays.push(ms);
+      },
+    });
+
+    expect((await client.getFile('file-1')).id).toBe('file-1');
+    expect(delays).toEqual([15000]);
   });
 
   it('gives up after exhausting retries on 500s', async () => {
@@ -406,12 +466,29 @@ describe('getFolder', () => {
   });
 
   it('falls back to the shared drive name for forbidden folders', async () => {
-    const error = Object.assign(new Error('no access'), { status: 403 });
+    const error = googleError(403, 'no access', {
+      errors: ['insufficientFilePermissions'],
+    });
     const client = makeClient(
       makeApis({ driveGet: vi.fn().mockRejectedValue(error) }),
     );
 
     expect(await client.getFolder('drive-root')).toEqual({ name: 'Shared' });
+  });
+
+  it('propagates account-level 403s without trying the drives fallback', async () => {
+    const error = googleError(403, 'scope', {
+      errors: ['insufficientPermissions'],
+    });
+    const drivesGet = vi.fn();
+    const client = makeClient(
+      makeApis({ driveGet: vi.fn().mockRejectedValue(error), drivesGet }),
+    );
+
+    await expect(client.getFolder('folder-1')).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(drivesGet).not.toHaveBeenCalled();
   });
 
   it('propagates transient failures without trying the drives fallback', async () => {
@@ -532,6 +609,21 @@ describe('exportDocTab', () => {
     const client = makeClient(makeApis(), { fetchFn });
 
     await expect(client.exportDocTab('doc-1', 't.abc')).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+
+  it('reads reasons from a JSON error body', async () => {
+    const body = JSON.stringify({
+      error: { code: 403, errors: [{ reason: 'insufficientFilePermissions' }] },
+    });
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValue(new Response(body, { status: 403 }));
+    const client = makeClient(makeApis(), { fetchFn });
+
+    await expect(client.exportDocTab('doc-1', 't.abc')).rejects.toMatchObject({
+      reasons: ['insufficientFilePermissions'],
       status: 403,
     });
   });
@@ -780,5 +872,42 @@ describe('more coverage extras', () => {
     expect(await client.getSheetTabs('sheet-1')).toEqual([
       { gid: '0', rowCount: 0, title: '' },
     ]);
+  });
+});
+
+describe('goneStatusOf', () => {
+  it('treats 404 as not found', () => {
+    expect(goneStatusOf(new ApiError(404, 'missing'))).toBe('notfound');
+  });
+
+  it('treats a 403 with only per-file reasons as forbidden', () => {
+    for (const reason of [
+      'appNotAuthorizedToFile',
+      'forbidden',
+      'insufficientFilePermissions',
+    ]) {
+      expect(goneStatusOf(new ApiError(403, 'no', [reason]))).toBe('forbidden');
+    }
+  });
+
+  it('does not treat account-level 403s as gone', () => {
+    for (const reasons of [
+      [],
+      ['insufficientPermissions'],
+      ['accessNotConfigured'],
+      ['ACCESS_TOKEN_SCOPE_INSUFFICIENT'],
+      ['SERVICE_DISABLED'],
+      ['dailyLimitExceeded'],
+      ['forbidden', 'insufficientPermissions'],
+    ]) {
+      expect(goneStatusOf(new ApiError(403, 'no', reasons))).toBeUndefined();
+    }
+  });
+
+  it('ignores other statuses and non-ApiErrors', () => {
+    expect(goneStatusOf(new ApiError(500, 'down'))).toBeUndefined();
+    expect(
+      goneStatusOf(Object.assign(new Error('x'), { status: 404 })),
+    ).toBeUndefined();
   });
 });

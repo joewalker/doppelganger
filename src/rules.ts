@@ -1,5 +1,5 @@
 import { errorMessage } from './cli/runtime.js';
-import { ApiError } from './google-client.js';
+import { goneStatusOf } from './google-client.js';
 import type { DriveFileMeta, GoogleApi, Rule, SyncState } from './types.js';
 
 export interface RuleEvaluation {
@@ -77,14 +77,14 @@ async function selectFiles(
     try {
       files.push(await api.getFile(id));
     } catch (error) {
-      if (
-        error instanceof ApiError &&
-        (error.status === 403 || error.status === 404)
-      ) {
-        gone.set(id, error.status === 403 ? 'forbidden' : 'notfound');
-      } else {
+      // Only per-file failures mean the file is gone. An account-level 403
+      // (such as a token without the Drive scope) fails the rule instead,
+      // which degrades the run and blocks every removal.
+      const status = goneStatusOf(error);
+      if (status == null) {
         throw error;
       }
+      gone.set(id, status);
     }
   }
   return files;
