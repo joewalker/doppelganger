@@ -4,10 +4,6 @@ This lists what is outstanding after the initial implementation (commit 5fd1804)
 
 ## Spec gaps
 
-### Authentication setup is undocumented
-
-The gcloud requirement and the `gcloud auth login --enable-gdrive-access` step only appear in an error message from `src/token.ts`. Neither the spec nor the README tells a user what scopes or setup are needed before the first run.
-
 ### Empty self-links from the export
 
 Google's markdown export renders a tab's link to itself as an empty link, e.g. `[**One-pager**]()`. These pass through untouched and appear in the output (two instances in the e2e run, in `one-pager.md` and `blueprint-how-to.md`). The spec should say what to do: drop the link and keep the text, or link to the containing file.
