@@ -1,0 +1,151 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/joewalker/doppelganger/main/doppelganger.schema.json",
+  "title": "Doppelganger configuration",
+  "description": "Configuration for doppelganger, which mirrors Google Drive files as local plain text. Relative paths are resolved against the directory doppelganger is run from, not against this file.",
+  "type": "object",
+  "required": ["output", "rules"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "The JSON schema for this file. Ignored by doppelganger.",
+      "type": "string",
+      "minLength": 1
+    },
+    "output": {
+      "description": "The directory the mirror is written to.",
+      "type": "string",
+      "minLength": 1
+    },
+    "state": {
+      "description": "The path of the state file. Defaults to doppelganger-state.json in the same directory as the configuration file.",
+      "type": "string",
+      "minLength": 1
+    },
+    "maxSheetRows": {
+      "description": "Spreadsheet tabs with more rows than this are left out and reported on every run. 0 turns the limit off.",
+      "type": "integer",
+      "minimum": 0,
+      "default": 20000
+    },
+    "rules": {
+      "description": "The rules that pick which files to mirror. A file is kept while any rule claims it. Rule names must be unique.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/rule" }
+    },
+    "tweaks": {
+      "description": "Regular expression replacements applied to every exported document before links are rewritten.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/tweak" },
+      "default": []
+    }
+  },
+  "definitions": {
+    "rule": {
+      "type": "object",
+      "required": ["name", "select", "remove"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "A unique name for the rule. Renaming a rule counts as deleting it, which orphans the files only it claimed.",
+          "type": "string",
+          "minLength": 1
+        },
+        "select": { "$ref": "#/definitions/select" },
+        "remove": {
+          "description": "What happens when the rule stops matching a file. 'auto' drops the claim; 'manual' keeps every file the rule has ever claimed.",
+          "enum": ["auto", "manual"]
+        }
+      }
+    },
+    "select": {
+      "description": "Which files the rule matches. Exactly one selector is allowed.",
+      "type": "object",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["accessedWithinDays"],
+          "additionalProperties": false,
+          "properties": {
+            "accessedWithinDays": {
+              "description": "Files you have opened within this many days, in My Drive, shared with you, or in shared drives.",
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["fullText"],
+          "additionalProperties": false,
+          "properties": {
+            "fullText": {
+              "description": "Files whose content or title contains this text, using Drive's full text search.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["folder"],
+          "additionalProperties": false,
+          "properties": {
+            "folder": {
+              "description": "The Drive ID of a folder. Every file in it is matched, including subfolders.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["drive"],
+          "additionalProperties": false,
+          "properties": {
+            "drive": {
+              "description": "The ID of a shared drive. Every file in it is matched.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["ids"],
+          "additionalProperties": false,
+          "properties": {
+            "ids": {
+              "description": "The Drive IDs of specific files.",
+              "type": "array",
+              "minItems": 1,
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "tweak": {
+      "type": "object",
+      "required": ["pattern", "replacement"],
+      "additionalProperties": false,
+      "properties": {
+        "pattern": {
+          "description": "A JavaScript regular expression source.",
+          "type": "string",
+          "minLength": 1
+        },
+        "replacement": {
+          "description": "The replacement text, which may use $1 style group references.",
+          "type": "string"
+        },
+        "flags": {
+          "description": "JavaScript regular expression flags.",
+          "type": "string",
+          "pattern": "^[dgimsuvy]*$",
+          "default": "g"
+        }
+      }
+    }
+  }
+}

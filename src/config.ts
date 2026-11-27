@@ -9,7 +9,14 @@ import type {
   RuleSelect,
 } from './types.js';
 
-const configKeys = ['output', 'state', 'rules', 'tweaks', 'maxSheetRows'];
+const configKeys = [
+  '$schema',
+  'output',
+  'state',
+  'rules',
+  'tweaks',
+  'maxSheetRows',
+];
 const ruleKeys = ['name', 'select', 'remove'];
 const selectorKeys = [
   'accessedWithinDays',
@@ -148,6 +155,11 @@ export function parseConfig(
     if (!configKeys.includes(key)) {
       throw new Error(`unknown configuration key: ${key}`);
     }
+  }
+
+  // $schema only points editors at doppelganger.schema.json.
+  if (raw['$schema'] !== undefined && !isNonEmptyString(raw['$schema'])) {
+    throw new Error('$schema must be a non-empty string');
   }
 
   if (!isNonEmptyString(raw['output'])) {

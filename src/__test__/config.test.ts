@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -39,6 +39,26 @@ describe('parseConfig', () => {
     expect(config.tweaks[0]?.regExp.flags).toBe('gm');
     expect(config.tweaks[0]?.replacement).toBe('');
     expect(config.maxSheetRows).toBe(500);
+  });
+
+  it('ignores a $schema key', () => {
+    const config = parseConfig(
+      JSON.stringify({ $schema: './doppelganger.schema.json', ...fullConfig }),
+      configPath,
+      cwd,
+    );
+
+    expect(config.rules).toHaveLength(5);
+  });
+
+  it.each([1, ''])('rejects a $schema of %j', value => {
+    expect(() =>
+      parseConfig(
+        JSON.stringify({ $schema: value, output: 'g', rules: [] }),
+        configPath,
+        cwd,
+      ),
+    ).toThrow('$schema must be a non-empty string');
   });
 
   it('applies defaults', () => {
@@ -236,5 +256,68 @@ describe('loadConfig error passthrough', () => {
     } finally {
       await rm(dir, { force: true, recursive: true });
     }
+  });
+});
+
+describe('doppelganger.schema.json', () => {
+  interface Schema {
+    readonly properties: Record<string, unknown>;
+    readonly required: ReadonlyArray<string>;
+    readonly definitions: {
+      readonly rule: {
+        readonly properties: Record<string, unknown>;
+        readonly required: ReadonlyArray<string>;
+      };
+      readonly select: {
+        readonly oneOf: ReadonlyArray<{
+          readonly properties: Record<string, unknown>;
+        }>;
+      };
+      readonly tweak: {
+        readonly properties: Record<string, unknown>;
+        readonly required: ReadonlyArray<string>;
+      };
+    };
+  }
+
+  let schema: Schema;
+
+  beforeEach(async () => {
+    const path = resolve(import.meta.dirname, '../../doppelganger.schema.json');
+    schema = JSON.parse(await readFile(path, 'utf8')) as Schema;
+  });
+
+  const sorted = (keys: Iterable<string>) => [...keys].sort();
+
+  it('describes every top level key the parser accepts', () => {
+    expect(sorted(Object.keys(schema.properties))).toEqual(
+      sorted(['$schema', ...Object.keys(fullConfig)]),
+    );
+    expect(sorted(schema.required)).toEqual(['output', 'rules']);
+  });
+
+  it('describes every rule key the parser accepts', () => {
+    const rule = schema.definitions.rule;
+    expect(sorted(Object.keys(rule.properties))).toEqual(
+      sorted(Object.keys(fullConfig.rules[0] ?? {})),
+    );
+    expect(sorted(rule.required)).toEqual(['name', 'remove', 'select']);
+  });
+
+  it('describes every selector the parser accepts', () => {
+    const selectors = schema.definitions.select.oneOf.flatMap(branch =>
+      Object.keys(branch.properties),
+    );
+    expect(sorted(selectors)).toEqual(
+      sorted(fullConfig.rules.flatMap(rule => Object.keys(rule.select))),
+    );
+  });
+
+  it('describes every tweak key the parser accepts', () => {
+    const tweak = schema.definitions.tweak;
+    expect(sorted(Object.keys(tweak.properties))).toEqual(
+      sorted(Object.keys(fullConfig.tweaks[0] ?? {})),
+    );
+    expect(sorted(tweak.required)).toEqual(['pattern', 'replacement']);
   });
 });

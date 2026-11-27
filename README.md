@@ -24,6 +24,7 @@ The config file is JSON. A complete example:
 
 ```json
 {
+  "$schema": "https://raw.githubusercontent.com/joewalker/doppelganger/main/doppelganger.schema.json",
   "output": "synced-copies/google-drive",
   "maxSheetRows": 20000,
   "rules": [
@@ -55,7 +56,9 @@ The top level keys are:
 - `maxSheetRows`: spreadsheet tabs with more rows than this are left out and reported on every run. The default is 20000, and 0 turns the limit off.
 - `tweaks`: regular expression replacements applied to every exported document before links are rewritten. Each has a `pattern`, a `replacement` (which may use `$1` style groups) and optional `flags`, which default to `g`.
 
-Unknown keys are an error, so a typo fails the run instead of being ignored.
+- `$schema`: ignored by doppelganger, but lets editors such as VS Code validate and autocomplete the file using [`doppelganger.schema.json`](doppelganger.schema.json). The schema is also published in the npm package, so `./node_modules/@joewalker/doppelganger/doppelganger.schema.json` works when doppelganger is a dependency.
+
+Unknown keys are an error, so a typo fails the run instead of being ignored. The schema cannot check that rule names are unique or that a tweak pattern is a valid regular expression; doppelganger checks both when it runs.
 
 ### Rules
 
