@@ -163,11 +163,14 @@ export function rewriteLinks(
     );
   }
 
-  // The lookbehind skips images, whose empty destination is not a tab link.
-  // A replacer function keeps $ in the file name from acting as a pattern.
+  // The lookbehind skips images and escaped brackets, whose empty
+  // destination is not a tab link. The label may hold escaped brackets but
+  // no bare [, so the inner ![]() of a link label is not swallowed into an
+  // outer label. A replacer function keeps $ in the file name from acting
+  // as a pattern.
   const containingFile = posix.basename(fromPath);
   return output.replace(
-    /(?<!!)(\[[^\]\n]*\])\(\)/g,
+    /(?<![!\\])(\[(?:\\.|[^[\]\\\n])*\])\(\)/g,
     (_whole, label: string) => `${label}(<${containingFile}>)`,
   );
 }

@@ -4,9 +4,12 @@ This lists what is outstanding after the initial implementation (commit 5fd1804)
 
 ## Verification not completed
 
-### Real export fixtures were never captured
+### Real documents.get response not captured
 
-The planned fixtures in `src/__test__/fixtures/` do not exist; tests use synthetic inline data. So nothing pins the real export artifacts the transforms target: bold headings, backslash escapes, base64 image references, multiply percent-encoded URLs, and `?tab=` relative links. It is also unconfirmed whether nested `childTabs` are returned with the fields filter used by `getDocumentTabs`. Capturing sanitized real exports and the matching `documents.get` JSON (including a nested tab) would close this.
+`src/__test__/fixtures/export-overview.md` now pins the real markdown export artifacts (bold headings, backslash escapes, base64 image references, `?tab=` and `#heading=` links, empty self-links), with invented text and artifact shapes copied from about 290 real exports. See `src/__test__/fixtures/README.md`. Two things remain:
+
+- It is still unconfirmed whether nested `childTabs` are returned with the fields filter used by `getDocumentTabs`. Closing this needs a live `documents.get` on a document with a nested tab, saved as a sanitized JSON fixture.
+- No multiply percent-encoded URL (such as `%2525252523`) appears in any of the real exports, so that repair is still only tested with synthetic input. A single-encoded `%25` does occur in real URLs, and the fixture checks it is left alone.
 
 ### End-to-end testing was partial
 
