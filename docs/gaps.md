@@ -4,12 +4,6 @@ This lists what is outstanding after the initial implementation (commit 5fd1804)
 
 ## Likely bugs
 
-### Shared drive roots are all named "Drive"
-
-In the e2e run a shared drive document landed at `gdrive/Drive/Product Blueprints (incl. Templates)/...` with `drivePath: /Drive/...`. Calling `files.get` on a shared drive root ID succeeds and returns the generic name "Drive", so the `drives.get` fallback in `GoogleClient.getFolder` (`src/google-client.ts`) never runs; it only triggers on 403/404. The consequences are that the real shared drive name is lost and that files from different shared drives merge under a single `Drive/` folder.
-
-A likely fix is to detect a root (a folder result with no parents whose id equals the file's `driveId`) and resolve its name via `drives.get`. That needs `driveId` requested in the file fields.
-
 ### A 403 caused by the token is treated as the file being gone
 
 Found by reading the code, not reproduced against real Drive. `selectFiles` in `src/rules.ts` records any 403 or 404 from `getFile` on an `ids` rule as gone (`forbidden` or `notfound`). The sticky-claim lookup and the per-file fetch in `src/sync.ts` do the same through `goneStatusOf`. Gone entries are removed (output files, raw cache entry and state entry) whenever the run is not degraded and had no transient failure.
@@ -33,6 +27,7 @@ The only e2e run used a single `ids` rule covering one document and one spreadsh
 - `sync --dry-run` and `status` output.
 - Removing access to a test doc to produce a 403, and confirming no deletions occur alongside the error.
 - A rename of a file and of a tab, confirming path migration.
+- A file in a shared drive, confirming the output path uses the shared drive's real name rather than the generic "Drive" that `files.get` reports for a shared drive root, and that a mirror made before that fix moves out of `gdrive/Drive/`.
 
 What the run did confirm: per-tab files are produced, `?tab=` and heading links are rewritten to relative `.md` paths, frontmatter is stable, and sheets produce one CSV per tab.
 

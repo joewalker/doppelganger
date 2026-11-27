@@ -286,6 +286,100 @@ describe('getFolder', () => {
     });
   });
 
+  it('requests driveId so shared drive roots can be detected', async () => {
+    const driveGet = vi.fn().mockResolvedValue({
+      data: { id: 'folder-1', name: 'Notes', parents: ['root-1'] },
+    });
+    const client = makeClient(makeApis({ driveGet }));
+
+    await client.getFolder('folder-1');
+
+    expect(driveGet).toHaveBeenCalledWith(
+      expect.objectContaining({ fields: 'id,name,parents,driveId' }),
+    );
+  });
+
+  it('names a shared drive root that files.get returns from drives.get', async () => {
+    // files.get on a shared drive root succeeds but reports the generic
+    // name "Drive" for every shared drive.
+    const driveGet = vi.fn().mockResolvedValue({
+      data: { driveId: 'drive-root', id: 'drive-root', name: 'Drive' },
+    });
+    const drivesGet = vi
+      .fn()
+      .mockResolvedValue({ data: { name: 'Product Blueprints' } });
+    const client = makeClient(makeApis({ driveGet, drivesGet }));
+
+    expect(await client.getFolder('drive-root')).toEqual({
+      name: 'Product Blueprints',
+    });
+    expect(drivesGet).toHaveBeenCalledWith({
+      driveId: 'drive-root',
+      fields: 'id,name',
+    });
+  });
+
+  it('does not treat a top-level shared drive folder as the root', async () => {
+    const driveGet = vi.fn().mockResolvedValue({
+      data: {
+        driveId: 'drive-root',
+        id: 'folder-1',
+        name: 'Specs',
+        parents: ['drive-root'],
+      },
+    });
+    const drivesGet = vi.fn();
+    const client = makeClient(makeApis({ driveGet, drivesGet }));
+
+    expect(await client.getFolder('folder-1')).toEqual({
+      name: 'Specs',
+      parent: 'drive-root',
+    });
+    expect(drivesGet).not.toHaveBeenCalled();
+  });
+
+  it('does not consult drives.get for the My Drive root', async () => {
+    const driveGet = vi.fn().mockResolvedValue({
+      data: { id: 'my-root', name: 'My Drive' },
+    });
+    const drivesGet = vi.fn();
+    const client = makeClient(makeApis({ driveGet, drivesGet }));
+
+    expect(await client.getFolder('my-root')).toEqual({ name: 'My Drive' });
+    expect(drivesGet).not.toHaveBeenCalled();
+  });
+
+  it('fails rather than use the generic name when drives.get fails for a root', async () => {
+    const driveGet = vi.fn().mockResolvedValue({
+      data: { driveId: 'drive-root', id: 'drive-root', name: 'Drive' },
+    });
+    const notDrive = Object.assign(new Error('not a drive'), { status: 404 });
+    const client = makeClient(
+      makeApis({ driveGet, drivesGet: vi.fn().mockRejectedValue(notDrive) }),
+    );
+
+    await expect(client.getFolder('drive-root')).rejects.toMatchObject({
+      message: 'not a drive',
+      status: 404,
+    });
+  });
+
+  it('fails when drives.get returns no name for a root', async () => {
+    const driveGet = vi.fn().mockResolvedValue({
+      data: { driveId: 'drive-root', id: 'drive-root', name: 'Drive' },
+    });
+    const client = makeClient(
+      makeApis({
+        driveGet,
+        drivesGet: vi.fn().mockResolvedValue({ data: {} }),
+      }),
+    );
+
+    await expect(client.getFolder('drive-root')).rejects.toThrow(
+      /shared drive drive-root/,
+    );
+  });
+
   it('falls back to the shared drive name for drive roots', async () => {
     const error = Object.assign(new Error('not a file'), { status: 404 });
     const client = makeClient(

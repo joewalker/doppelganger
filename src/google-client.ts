@@ -25,6 +25,7 @@ export class ApiError extends Error {
 // clients satisfy these; tests substitute plain objects.
 
 export interface RawDriveFile {
+  readonly driveId?: string | null;
   readonly id?: string | null;
   readonly mimeType?: string | null;
   readonly modifiedTime?: string | null;
@@ -298,20 +299,16 @@ export class GoogleClient implements GoogleApi {
   async getFolder(
     folderId: string,
   ): Promise<{ readonly name?: string; readonly parent?: string } | undefined> {
+    let data: RawDriveFile;
     try {
       const response = await this.#request(async () =>
         this.#apis.driveGet({
           fileId: folderId,
-          fields: 'id,name,parents',
+          fields: 'id,name,parents,driveId',
           supportsAllDrives: true,
         }),
       );
-      const name = response.data.name;
-      const parent = response.data.parents?.[0];
-      return {
-        ...(name == null ? {} : { name }),
-        ...(parent == null ? {} : { parent }),
-      };
+      data = response.data;
     } catch (error) {
       throwUnlessMissing(error);
       // A shared drive root is not a file; try the drives collection.
@@ -331,6 +328,32 @@ export class GoogleClient implements GoogleApi {
         throw error;
       }
     }
+    const parent = data.parents?.[0];
+    if (parent == null && data.driveId != null && data.driveId === folderId) {
+      return { name: await this.#sharedDriveName(folderId) };
+    }
+    const name = data.name;
+    return {
+      ...(name == null ? {} : { name }),
+      ...(parent == null ? {} : { parent }),
+    };
+  }
+
+  /**
+   * files.get on a shared drive root succeeds but names every root
+   * "Drive", which would lose the real name and merge all shared drives
+   * into one output folder. The real name comes from drives.get, and any
+   * failure there propagates rather than falling back to the generic name.
+   */
+  async #sharedDriveName(driveId: string): Promise<string> {
+    const response = await this.#request(async () =>
+      this.#apis.drivesGet({ driveId, fields: 'id,name' }),
+    );
+    const name = response.data.name;
+    if (name == null) {
+      throw new ApiError(0, `shared drive ${driveId} has no name`);
+    }
+    return name;
   }
 
   async getDocumentTabs(
