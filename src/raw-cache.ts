@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { isFileId } from './paths.js';
 import type { DocTabMeta } from './types.js';
 
 /**
@@ -39,7 +40,15 @@ export class RawCache {
     this.#root = root;
   }
 
+  /**
+   * The cache directory for one file. The ID must look like a Drive ID so
+   * the directory is always a direct child of the root: callers pass IDs
+   * from the state file, and remove() deletes the directory recursively.
+   */
   #dir(fileId: string): string {
+    if (!isFileId(fileId)) {
+      throw new Error(`invalid file id: ${JSON.stringify(fileId)}`);
+    }
     return join(this.#root, fileId);
   }
 

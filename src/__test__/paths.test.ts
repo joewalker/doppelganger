@@ -4,10 +4,24 @@ import {
   DrivePathResolver,
   assertInsideRoot,
   docLocalPaths,
+  isFileId,
   safeSegment,
   sheetLocalPaths,
   slugify,
 } from '../paths.js';
+
+describe('isFileId', () => {
+  it.each(['file-1', 'doc_A-9', '1aBcD-efGh_IJ'])('accepts %j', id => {
+    expect(isFileId(id)).toBe(true);
+  });
+
+  it.each(['', '.', '..', '../x', 'a/b', 'a\\b', 'a.b', 'a b'])(
+    'rejects %j',
+    id => {
+      expect(isFileId(id)).toBe(false);
+    },
+  );
+});
 
 describe('slugify', () => {
   it.each([

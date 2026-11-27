@@ -99,6 +99,35 @@ describe('state', () => {
       'state file must contain a JSON object',
     );
   });
+
+  it('rejects state without a files object', async () => {
+    for (const files of [undefined, null, [], 'x']) {
+      await writeFile(
+        join(dir, 'no-files.json'),
+        JSON.stringify({ files, version: 1 }),
+      );
+
+      await expect(loadState(join(dir, 'no-files.json'))).rejects.toThrow(
+        `state file must contain a files object: ${join(dir, 'no-files.json')}`,
+      );
+    }
+  });
+
+  it('rejects file ids that are not Drive IDs', async () => {
+    // The state file is committed to git, so it may come from someone else;
+    // a key like this would steer raw cache removal outside the cache.
+    await writeFile(
+      join(dir, 'crafted.json'),
+      JSON.stringify({
+        files: { '../victim': state.files['id-a'] },
+        version: 1,
+      }),
+    );
+
+    await expect(loadState(join(dir, 'crafted.json'))).rejects.toThrow(
+      `state file has an invalid file id "../victim": ${join(dir, 'crafted.json')}`,
+    );
+  });
 });
 
 describe('loadState error passthrough', () => {

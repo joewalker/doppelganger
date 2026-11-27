@@ -258,6 +258,21 @@ describe('runPrune', () => {
     expect(await exists('gdrive/kept.md')).toBe(true);
   });
 
+  it('refuses a state file whose file ids could escape the raw cache', async () => {
+    // The raw cache lives at dir/cache/raw, so this key would name
+    // dir/cache/victim and prune would delete it recursively.
+    await mkdir(join(dir, 'cache', 'victim'), { recursive: true });
+    await writeFile(join(dir, 'cache', 'victim', 'keep.txt'), 'x');
+    await saveState(config.statePath, {
+      files: { '../victim': entry(['removed-rule'], 'gdrive/orphan.md') },
+      version: 1,
+    });
+
+    await expect(prune(fakeApi())).rejects.toThrow('invalid file id');
+    expect(await exists('cache/victim/keep.txt')).toBe(true);
+    expect(await exists('gdrive/orphan.md')).toBe(true);
+  });
+
   it('changes nothing on a dry run', async () => {
     const before = await readFile(config.statePath, 'utf8');
 

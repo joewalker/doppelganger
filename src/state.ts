@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
+import { isFileId } from './paths.js';
 import type { SyncState } from './types.js';
 
 export const emptyState: SyncState = { files: {}, version: 1 };
@@ -50,6 +51,20 @@ export async function loadState(statePath: string): Promise<SyncState> {
   const record = raw as Record<string, unknown>;
   if (record['version'] !== 1) {
     throw new Error(`unsupported state version: ${String(record['version'])}`);
+  }
+  const files = record['files'];
+  if (typeof files !== 'object' || files == null || Array.isArray(files)) {
+    throw new Error(`state file must contain a files object: ${statePath}`);
+  }
+  // The state file is committed to git and may come from someone else.
+  // File IDs become raw cache directory names, so refuse anything that
+  // could point outside the cache.
+  for (const fileId of Object.keys(files)) {
+    if (!isFileId(fileId)) {
+      throw new Error(
+        `state file has an invalid file id ${JSON.stringify(fileId)}: ${statePath}`,
+      );
+    }
   }
   return record as unknown as SyncState;
 }

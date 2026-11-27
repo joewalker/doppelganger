@@ -109,6 +109,17 @@ export function assertInsideRoot(root: string, path: string): void {
   }
 }
 
+const fileIdPattern = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * Drive file IDs use only letters, digits, '-' and '_'. Checking this before
+ * an ID becomes a path segment rules out values such as '..' or a path
+ * separator, which would point outside the directory the ID is joined to.
+ */
+export function isFileId(value: string): boolean {
+  return fileIdPattern.test(value);
+}
+
 export interface FolderInfo {
   readonly name?: string;
   readonly parent?: string;

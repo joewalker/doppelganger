@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -78,5 +78,25 @@ describe('RawCache', () => {
 
   it('removing an uncached file is a no-op', async () => {
     await expect(cache.remove('missing')).resolves.toBeUndefined();
+  });
+
+  it('refuses file ids that are not Drive IDs', async () => {
+    // Joined to the root unchecked, '../victim' would name a sibling of the
+    // cache root, and remove() would delete it recursively.
+    const nested = new RawCache(join(dir, 'raw'));
+    await mkdir(join(dir, 'victim'));
+    await writeFile(join(dir, 'victim', 'keep.txt'), 'x');
+
+    await expect(nested.remove('../victim')).rejects.toThrow(
+      'invalid file id: "../victim"',
+    );
+    await expect(nested.write('../victim', meta, [])).rejects.toThrow(
+      'invalid file id',
+    );
+    await expect(nested.readTab('../victim', 't.one', 'md')).rejects.toThrow(
+      'invalid file id',
+    );
+    expect(await nested.read('../victim')).toBeUndefined();
+    expect(await readdir(join(dir, 'victim'))).toEqual(['keep.txt']);
   });
 });
